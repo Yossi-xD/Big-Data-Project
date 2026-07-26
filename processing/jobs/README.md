@@ -74,6 +74,20 @@ Gold tables, but they aren't redundant:
 Both raise on failure, so either one failing fails the DAG run and triggers
 the same retry/alert behavior as any other task.
 
+## Data lineage: `datahub_lineage.py`
+
+Bonus: registers every bronze/silver/gold Iceberg table (plus the Kafka topic
+and landing CSVs that feed bronze) as a DataHub dataset, with real column
+schemas read via `spark.table(name).schema` and upstream-lineage edges that
+mirror this pipeline's actual job graph. See
+[`datahub/README.md`](../../datahub/README.md) for how to bring DataHub up
+and browse the result.
+
+Unlike the two quality-check jobs above, this one is **not** allowed to fail
+the DAG: DataHub lives in its own, optional compose file
+(`datahub/docker-compose.yml`), not the three required ones, so if it isn't
+running this job logs why and exits 0 instead of failing `main_pipeline_dag`.
+
 ## Expected files (per the team's task split)
 
 | File | Owner | Status |
@@ -84,6 +98,7 @@ the same retry/alert behavior as any other task.
 | `scd2_dim_store.py` | Tama | not yet added. `dim_store` is derived from the store IDs linking the three sources (Traffic replaced the external Stores file) |
 | `data_quality_checks.py` | Tama | not yet added -- wired into `main_pipeline_dag.py` |
 | `great_expectations_checks.py` | infra | **present** -- bonus GX expectation suites over the Gold tables, wired into `main_pipeline_dag.py` right after `data_quality_checks.py` |
+| `datahub_lineage.py` | infra | **present** -- bonus DataHub lineage registration, wired into `main_pipeline_dag.py` right after `great_expectations_checks.py` |
 | `stream_orders_to_bronze.py` | **unassigned** | not yet added -- wired into `stream_ingestion_dag.py`. This wasn't in either person's original file list; someone needs to own the Kafka-consuming Structured Streaming job. Suggested shape: `readStream` from `orders_stream` with a watermark (`event_time`, `48 hours`) to satisfy the late-arrival requirement, `trigger(availableNow=True)` so it behaves like a bounded batch when triggered by Airflow every few minutes, `writeStream` (or a foreachBatch write) into `lake.bronze.<table>`. |
 | `_smoke_test.py` | infra | present -- **not** part of any DAG, manual-only sanity check |
 

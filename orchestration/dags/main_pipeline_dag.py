@@ -113,6 +113,11 @@ with DAG(
         "great_expectations_checks.py",
     )
 
+    run_datahub_lineage = spark_task(
+        "run_datahub_lineage",
+        "datahub_lineage.py",
+    )
+
     (
         load_batch_to_bronze
         >> run_bronze_to_silver
@@ -123,4 +128,5 @@ with DAG(
         >> build_gold_aggregates
         >> run_quality_checks
         >> run_great_expectations_checks
+        >> run_datahub_lineage
     )

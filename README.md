@@ -13,11 +13,14 @@ repo root for the original design.
 /orchestration   Airflow: DAGs, scheduling, error handling
 /streaming       Kafka (KRaft) + the orders_stream producer
 /processing      MinIO + Iceberg REST catalog + the Spark runtime + all job scripts
+/datahub         Bonus: DataHub (data lineage), its own compose file
 /docs            Architecture, data model, data quality docs
 ```
 
-Each folder has its own `docker-compose.yml`; all three share one Docker
-network so they can talk to each other.
+Each folder has its own `docker-compose.yml`; all three *required* components
+(`orchestration`, `streaming`, `processing`) share one Docker network so they
+can talk to each other. `/datahub` is a bonus, optional fourth component on
+the same network -- see below.
 
 ## Quickstart
 
@@ -27,13 +30,20 @@ Requires Docker (Compose v2) and internet access for the initial image pulls.
 # 1. one-time shared network
 docker network create bigdata_net
 
-# 2. bring up each component, in this order
+# 2. bring up each required component, in this order
 docker compose -f processing/docker-compose.yml up -d --build
 docker compose -f streaming/docker-compose.yml up -d --build
 docker compose -f orchestration/docker-compose.yml up -d --build
+
+# 3. optional bonus: data lineage tracking with DataHub
+docker compose -f datahub/docker-compose.yml up -d
 ```
 
-Give it a minute for Airflow's Postgres + DB migration to finish on first boot.
+Give it a minute for Airflow's Postgres + DB migration to finish on first
+boot, and 1-2 minutes for DataHub's GMS to pass its health check. Skipping
+step 3 is fine -- `run_datahub_lineage` (the last task in `main_pipeline_dag`)
+detects that DataHub isn't reachable and skips itself instead of failing the
+required pipeline; see [`datahub/README.md`](datahub/README.md).
 
 ## Where to look once it's up
 
@@ -43,6 +53,7 @@ Give it a minute for Airflow's Postgres + DB migration to finish on first boot.
 | Kafka UI (topic/messages) | http://localhost:8085 | - |
 | Airflow UI (DAGs) | http://localhost:8080 | `admin` / `admin` |
 | Spark UI (while a job runs) | http://localhost:4040 | - |
+| DataHub UI (bonus: lineage graphs) | http://localhost:9002 | `datahub` / `datahub` |
 
 Run the infrastructure smoke test to confirm Spark, the Iceberg REST catalog,
 and MinIO are wired together correctly:
@@ -127,7 +138,10 @@ the UI once MinIO, the Iceberg REST catalog, and Kafka are healthy:
   -> `build_silver_conformed` -> `build_gold_dimensions` ->
   `update_scd2_dim_store` -> `build_gold_facts` -> `build_gold_aggregates` ->
   `run_quality_checks` -> `run_great_expectations_checks` (bonus: the same
-  Gold tables re-validated with Great Expectations expectation suites).
+  Gold tables re-validated with Great Expectations expectation suites) ->
+  `run_datahub_lineage` (bonus: registers every bronze/silver/gold table in
+  DataHub with real schemas and upstream lineage; skips itself if the
+  optional `/datahub` stack isn't running).
 - `stream_ingestion_dag` (every 5 min): drains `orders_stream` into bronze via
   Spark Structured Streaming.
 
