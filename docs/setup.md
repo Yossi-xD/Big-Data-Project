@@ -6,10 +6,12 @@ a running system.
 
 ## Prerequisites
 
-- Docker Desktop (or Docker Engine + Compose v2) with at least ~4GB RAM assigned.
+- Docker Desktop (or Docker Engine + Compose v2) with at least ~4GB RAM assigned
+  (~8GB if you're also bringing up the bonus `/datahub` stack).
 - Ports free on the host: `9000`, `9001` (MinIO), `8181` (Iceberg REST), `4040`
   (Spark UI), `29092` (Kafka, host-reachable listener), `8085` (Kafka UI),
-  `8080` (Airflow UI).
+  `8080` (Airflow UI). Bonus: `8090` (DataHub GMS -- not `8080`, which Airflow
+  already owns), `9002` (DataHub UI).
 - Internet access on first run: Docker Hub pulls, plus Spark resolving the Kafka
   connector jar (`spark.jars.packages`) the first time any streaming job runs
   (cached afterwards in the `ivy2_cache` volume).
@@ -26,11 +28,17 @@ docker network create bigdata_net
 docker compose -f processing/docker-compose.yml up -d --build
 docker compose -f streaming/docker-compose.yml up -d --build
 docker compose -f orchestration/docker-compose.yml up -d --build
+
+# optional bonus: data lineage tracking with DataHub
+docker compose -f datahub/docker-compose.yml up -d
 ```
 
 `--build` is only strictly required the first time (or after editing a
 Dockerfile / anything under `processing/jobs`); subsequent `up -d` calls reuse
-the built images.
+the built images. `/datahub` doesn't need `--build` -- it only uses published
+images. Give DataHub's `datahub-gms` 1-2 minutes to pass its health check
+before expecting `run_datahub_lineage` to succeed; see
+[`datahub/README.md`](../datahub/README.md).
 
 ## Verifying each layer
 
@@ -64,10 +72,19 @@ visually -- this is the easiest way to see late-arriving messages (compare
 paused** (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"`) so they don't
 auto-trigger a run before `processing`/`streaming` are actually up -- unpause
 each from the UI once MinIO, the Iceberg REST catalog, and Kafka are healthy.
-All nine `main_pipeline_dag` tasks (bronze through the gold aggregates and
-both the required SQL and bonus Great Expectations quality checks) and the
-`stream_ingestion_dag` task have their job scripts in `/processing/jobs` and
-should succeed end-to-end.
+All ten `main_pipeline_dag` tasks (bronze through the gold aggregates, the
+required SQL quality checks, and the bonus Great Expectations and DataHub
+lineage tasks) and the `stream_ingestion_dag` task have their job scripts in
+`/processing/jobs` and should succeed end-to-end. If `/datahub` isn't running,
+`run_datahub_lineage` still succeeds -- it just logs that it skipped, rather
+than failing the DAG over an optional component (see
+[`datahub/README.md`](../datahub/README.md)).
+
+**DataHub UI** (bonus) -- open http://localhost:9002 (user/password
+`datahub`/`datahub`). After `run_datahub_lineage` has run at least once,
+search for any table (e.g. `fact_orders`) and open its **Lineage** tab to see
+the bronze -> silver -> gold graph, or its **Schema** tab for the real column
+list read off Iceberg.
 
 ## Rebuilding after job changes
 
@@ -97,3 +114,8 @@ No DAG changes are needed for this -- just re-trigger the run in Airflow.
 - **Tearing everything down**: `docker compose -f <file> down` per component
   (`-v` additionally to drop volumes / start from a clean warehouse), then
   optionally `docker network rm bigdata_net`.
+- **`run_datahub_lineage` logs "Can't reach DataHub GMS" and succeeds anyway**
+  -- expected if `/datahub` isn't running, or hasn't finished its health
+  check yet (`docker ps` should show `datahub-gms` as `healthy`). This task
+  is intentionally allowed to no-op instead of failing; see
+  [`datahub/README.md`](../datahub/README.md).
