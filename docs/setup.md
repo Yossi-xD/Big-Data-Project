@@ -64,9 +64,10 @@ visually -- this is the easiest way to see late-arriving messages (compare
 paused** (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"`) so they don't
 auto-trigger a run before `processing`/`streaming` are actually up -- unpause
 each from the UI once MinIO, the Iceberg REST catalog, and Kafka are healthy.
-All eight `main_pipeline_dag` tasks (bronze through the gold aggregates and
-quality checks) and the `stream_ingestion_dag` task have their job scripts in
-`/processing/jobs` and should succeed end-to-end.
+All nine `main_pipeline_dag` tasks (bronze through the gold aggregates and
+both the required SQL and bonus Great Expectations quality checks) and the
+`stream_ingestion_dag` task have their job scripts in `/processing/jobs` and
+should succeed end-to-end.
 
 ## Rebuilding after job changes
 

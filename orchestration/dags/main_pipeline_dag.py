@@ -108,6 +108,11 @@ with DAG(
         "data_quality_checks.py",
     )
 
+    run_great_expectations_checks = spark_task(
+        "run_great_expectations_checks",
+        "great_expectations_checks.py",
+    )
+
     (
         load_batch_to_bronze
         >> run_bronze_to_silver
@@ -117,4 +122,5 @@ with DAG(
         >> build_gold_facts
         >> build_gold_aggregates
         >> run_quality_checks
+        >> run_great_expectations_checks
     )

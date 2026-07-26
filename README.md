@@ -126,7 +126,8 @@ the UI once MinIO, the Iceberg REST catalog, and Kafka are healthy:
 - `main_pipeline_dag` (daily): `load_batch_to_bronze` -> `run_bronze_to_silver`
   -> `build_silver_conformed` -> `build_gold_dimensions` ->
   `update_scd2_dim_store` -> `build_gold_facts` -> `build_gold_aggregates` ->
-  `run_quality_checks`.
+  `run_quality_checks` -> `run_great_expectations_checks` (bonus: the same
+  Gold tables re-validated with Great Expectations expectation suites).
 - `stream_ingestion_dag` (every 5 min): drains `orders_stream` into bronze via
   Spark Structured Streaming.
 

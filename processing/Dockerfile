@@ -26,6 +26,14 @@ RUN apt-get update \
     && curl -fsSL -o /opt/spark/jars/aws-java-sdk-bundle-${AWS_SDK_VERSION}.jar \
         "https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-bundle/${AWS_SDK_VERSION}/aws-java-sdk-bundle-${AWS_SDK_VERSION}.jar"
 
+# Great Expectations (bonus data-quality layer, see
+# processing/jobs/great_expectations_checks.py). Pinned to the last 0.18.x
+# release for its simpler, Spark-DataFrame-friendly Validator API. `notebook`
+# is pinned below 7 because GX's own unpinned "notebook" dependency otherwise
+# resolves to a jupyterlab release that requires Python >=3.9 -- newer than
+# this image's Python 3.8.
+RUN pip install --no-cache-dir "great-expectations==0.18.19" "notebook<7"
+
 COPY conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 COPY jobs /opt/processing/jobs
 
