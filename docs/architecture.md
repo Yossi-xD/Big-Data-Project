@@ -107,7 +107,13 @@ mermaid.js ER diagrams and the fact/dimension/SCD2 design.
 - `main_pipeline_dag` (daily): `load_batch_to_bronze` -> `run_bronze_to_silver`
   -> `build_silver_conformed` -> `build_gold_dimensions` ->
   `update_scd2_dim_store` -> `build_gold_facts` -> `build_gold_aggregates` ->
-  `run_quality_checks`.
+  `run_quality_checks` -> `run_great_expectations_checks`. The last two tasks
+  are both data-quality gates over the same Gold tables: `run_quality_checks`
+  is the required, hand-written SQL layer (`data_quality_checks.py`);
+  `run_great_expectations_checks` is the bonus Great Expectations layer
+  (`great_expectations_checks.py`) -- see
+  [`processing/jobs/README.md`](../processing/jobs/README.md) for why both
+  exist side by side instead of one replacing the other.
 - `stream_ingestion_dag` (every 5 minutes): drains whatever has landed in the
   `orders_stream` Kafka topic since the last run into bronze, via Spark
   Structured Streaming with `trigger(availableNow=True)`.

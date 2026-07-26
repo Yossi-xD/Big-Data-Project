@@ -53,6 +53,27 @@ secondary, bonus demonstration of the same capability on the streaming side
 `stream_orders_to_bronze.py` wants to show a watermark too, but it's not the
 primary/required late-arrival story for this project.
 
+## Data quality: two layers, not a replacement
+
+`data_quality_checks.py` (required) and `great_expectations_checks.py`
+(bonus) both run last in `main_pipeline_dag.py` and both validate the same
+Gold tables, but they aren't redundant:
+
+- `data_quality_checks.py` is hand-written SQL: bronze-to-gold row-count
+  reconciliation, PK/FK integrity, SCD2 period checks -- things that need a
+  JOIN or a cross-table `SELECT` and are awkward to express as a
+  single-table expectation.
+- `great_expectations_checks.py` is single-table expectation suites (not
+  null, uniqueness, value ranges, set membership) built with the Great
+  Expectations library instead of raw SQL, per the assignment's bonus
+  component. It uses GX's Spark execution engine directly against
+  `spark.table(...)` DataFrames, with an in-memory (`EphemeralDataContext`)
+  GX project -- no persistent GX store or Data Docs site, since a one-shot
+  validation job in a pipeline doesn't need one.
+
+Both raise on failure, so either one failing fails the DAG run and triggers
+the same retry/alert behavior as any other task.
+
 ## Expected files (per the team's task split)
 
 | File | Owner | Status |
@@ -62,6 +83,7 @@ primary/required late-arrival story for this project.
 | `silver_to_gold.py` | Tama | not yet added -- wired into `main_pipeline_dag.py` |
 | `scd2_dim_store.py` | Tama | not yet added. `dim_store` is derived from the store IDs linking the three sources (Traffic replaced the external Stores file) |
 | `data_quality_checks.py` | Tama | not yet added -- wired into `main_pipeline_dag.py` |
+| `great_expectations_checks.py` | infra | **present** -- bonus GX expectation suites over the Gold tables, wired into `main_pipeline_dag.py` right after `data_quality_checks.py` |
 | `stream_orders_to_bronze.py` | **unassigned** | not yet added -- wired into `stream_ingestion_dag.py`. This wasn't in either person's original file list; someone needs to own the Kafka-consuming Structured Streaming job. Suggested shape: `readStream` from `orders_stream` with a watermark (`event_time`, `48 hours`) to satisfy the late-arrival requirement, `trigger(availableNow=True)` so it behaves like a bounded batch when triggered by Airflow every few minutes, `writeStream` (or a foreachBatch write) into `lake.bronze.<table>`. |
 | `_smoke_test.py` | infra | present -- **not** part of any DAG, manual-only sanity check |
 
