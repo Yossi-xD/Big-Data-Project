@@ -75,7 +75,7 @@ flowchart LR
     scheduler -->|DockerOperator: launches an ephemeral\nprocessing-spark container per task,\nvia the host Docker daemon| spark
 ```
 
-# Why Spark only ever runs in `/processing` containers
+## Why Spark only ever runs in `/processing` containers
 
 The assignment disqualifies submissions where Spark executes outside a
 `/processing` container. Airflow never runs `spark-submit` itself. Instead,
@@ -86,7 +86,7 @@ container from the `processing-spark:latest` image for every task, run
 remove the container on success. The Spark driver and all execution happen
 inside that ephemeral `/processing`-built container -- the Airflow container
 itself never imports or runs Spark.
-#
+
 The same `processing-spark:latest` image also backs the always-on
 `spark-iceberg` service (idling on `tail -f /dev/null`), which exists purely so
 a human can `docker exec` into it to run ad-hoc `spark-sql`/PySpark for demoing
