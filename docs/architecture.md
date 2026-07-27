@@ -4,14 +4,18 @@
 
 | Folder | Owns | Docker Compose |
 |---|---|---|
-| `/streaming` | Kafka (KRaft), topic creation, the `orders_stream` producer | `streaming/docker-compose.yml` |
 | `/processing` | MinIO (data lake), Iceberg REST catalog, the Spark runtime image + all Spark job scripts | `processing/docker-compose.yml` |
+| `/streaming` | Kafka (KRaft), topic creation, the `orders_stream` producer | `streaming/docker-compose.yml` |
 | `/orchestration` | Airflow (scheduler/webserver/metadata DB), DAGs | `orchestration/docker-compose.yml` |
+| `/datahub` (bonus) | DataHub (GMS, web UI, MySQL, OpenSearch, its own Kafka broker) for data lineage | `datahub/docker-compose.yml` |
 
-All three compose files join one external Docker network, `bigdata_net`, created
+All compose files join one external Docker network, `bigdata_net`, created
 once up front (`docker network create bigdata_net`) so containers can address
-each other by service name (`kafka`, `minio`, `iceberg-rest`, `spark-iceberg`)
-regardless of which compose file started them.
+each other by service name (`kafka`, `minio`, `iceberg-rest`, `spark-iceberg`,
+`datahub-gms`, ...) regardless of which compose file started them. `/datahub`
+is the one optional component: the three required ones don't depend on it,
+and `run_datahub_lineage` skips itself if it isn't running (see
+[`datahub/README.md`](../datahub/README.md)).
 
 ## The three data sources
 
@@ -71,7 +75,7 @@ flowchart LR
     scheduler -->|DockerOperator: launches an ephemeral\nprocessing-spark container per task,\nvia the host Docker daemon| spark
 ```
 
-## Why Spark only ever runs in `/processing` containers
+# Why Spark only ever runs in `/processing` containers
 
 The assignment disqualifies submissions where Spark executes outside a
 `/processing` container. Airflow never runs `spark-submit` itself. Instead,
@@ -82,7 +86,7 @@ container from the `processing-spark:latest` image for every task, run
 remove the container on success. The Spark driver and all execution happen
 inside that ephemeral `/processing`-built container -- the Airflow container
 itself never imports or runs Spark.
-
+#
 The same `processing-spark:latest` image also backs the always-on
 `spark-iceberg` service (idling on `tail -f /dev/null`), which exists purely so
 a human can `docker exec` into it to run ad-hoc `spark-sql`/PySpark for demoing
@@ -107,13 +111,18 @@ mermaid.js ER diagrams and the fact/dimension/SCD2 design.
 - `main_pipeline_dag` (daily): `load_batch_to_bronze` -> `run_bronze_to_silver`
   -> `build_silver_conformed` -> `build_gold_dimensions` ->
   `update_scd2_dim_store` -> `build_gold_facts` -> `build_gold_aggregates` ->
-  `run_quality_checks` -> `run_great_expectations_checks`. The last two tasks
-  are both data-quality gates over the same Gold tables: `run_quality_checks`
-  is the required, hand-written SQL layer (`data_quality_checks.py`);
-  `run_great_expectations_checks` is the bonus Great Expectations layer
+  `run_quality_checks` -> `run_great_expectations_checks` ->
+  `run_datahub_lineage`. `run_quality_checks` and
+  `run_great_expectations_checks` are both data-quality gates over the same
+  Gold tables: the former is the required, hand-written SQL layer
+  (`data_quality_checks.py`), the latter the bonus Great Expectations layer
   (`great_expectations_checks.py`) -- see
   [`processing/jobs/README.md`](../processing/jobs/README.md) for why both
-  exist side by side instead of one replacing the other.
+  exist side by side instead of one replacing the other. `run_datahub_lineage`
+  (`datahub_lineage.py`) is the bonus lineage layer: it registers every
+  bronze/silver/gold table's real schema and upstream lineage in DataHub, and
+  is the only task in this DAG allowed to no-op instead of failing (it skips
+  itself if the optional `/datahub` stack isn't running).
 - `stream_ingestion_dag` (every 5 minutes): drains whatever has landed in the
   `orders_stream` Kafka topic since the last run into bronze, via Spark
   Structured Streaming with `trigger(availableNow=True)`.

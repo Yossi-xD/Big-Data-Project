@@ -34,6 +34,14 @@ RUN apt-get update \
 # this image's Python 3.8.
 RUN pip install --no-cache-dir "great-expectations==0.18.19" "notebook<7"
 
+# DataHub client (bonus data-lineage layer, see
+# processing/jobs/datahub_lineage.py). 1.1.0.4 is the last acryl-datahub
+# release supporting Python 3.8 (1.2.0+ requires 3.9+). The "datahub-rest"
+# extra is just the REST emitter -- it skips the heavy source-connector
+# dependencies (sqlalchemy, sql parsers, etc.) that the full package pulls in
+# for ingesting from external systems, which this job never does.
+RUN pip install --no-cache-dir "acryl-datahub[datahub-rest]==1.1.0.4"
+
 COPY conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 COPY jobs /opt/processing/jobs
 
