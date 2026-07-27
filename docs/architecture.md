@@ -4,8 +4,8 @@
 
 | Folder | Owns | Docker Compose |
 |---|---|---|
-| `/streaming` | Kafka (KRaft), topic creation, the `orders_stream` producer | `streaming/docker-compose.yml` |
 | `/processing` | MinIO (data lake), Iceberg REST catalog, the Spark runtime image + all Spark job scripts | `processing/docker-compose.yml` |
+| `/streaming` | Kafka (KRaft), topic creation, the `orders_stream` producer | `streaming/docker-compose.yml` |
 | `/orchestration` | Airflow (scheduler/webserver/metadata DB), DAGs | `orchestration/docker-compose.yml` |
 | `/datahub` (bonus) | DataHub (GMS, web UI, MySQL, OpenSearch, its own Kafka broker) for data lineage | `datahub/docker-compose.yml` |
 

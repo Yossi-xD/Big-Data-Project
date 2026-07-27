@@ -7,7 +7,11 @@ a running system.
 ## Prerequisites
 
 - Docker Desktop (or Docker Engine + Compose v2) with at least ~4GB RAM assigned
-  (~8GB if you're also bringing up the bonus `/datahub` stack).
+  (~8GB if you're also bringing up the bonus `/datahub` stack). On
+  Windows/Mac, the Docker Desktop app has to actually be **running** (its
+  tray icon settled on "Engine running") before any `docker compose`/`docker
+  network` command works -- otherwise they fail with a
+  `dockerDesktopLinuxEngine` / "cannot connect to the Docker daemon" error.
 - Ports free on the host: `9000`, `9001` (MinIO), `8181` (Iceberg REST), `4040`
   (Spark UI), `29092` (Kafka, host-reachable listener), `8085` (Kafka UI),
   `8080` (Airflow UI). Bonus: `8090` (DataHub GMS -- not `8080`, which Airflow

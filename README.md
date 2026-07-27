@@ -7,6 +7,14 @@ branches from delivery, review, and traffic data. See `docs/` for the business
 context, data model, and architecture, and the McDonald's analysis deck in the
 repo root for the original design.
 
+## Submission links
+
+- **GitHub repository:** <https://github.com/Yossi-xD/Big-Data-Project> (branch
+  [`feature/great-expectations-dq`](https://github.com/Yossi-xD/Big-Data-Project/tree/feature/great-expectations-dq)
+  -- includes both bonus components below; not yet merged to `main`)
+- **Presentation video:** <https://drive.google.com/drive/folders/11cSxZVOxgb4O9FL1OgYWvaiaHDUJmh7D?usp=drive_link>
+- **Demo video:** <https://drive.google.com/drive/folders/11cSxZVOxgb4O9FL1OgYWvaiaHDUJmh7D?usp=drive_link>
+
 ## Project layout
 
 ```
@@ -25,6 +33,9 @@ the same network -- see below.
 ## Quickstart
 
 Requires Docker (Compose v2) and internet access for the initial image pulls.
+On Windows/Mac, **launch the Docker Desktop app first** and wait for it to
+report "Engine running" -- `docker compose` calls fail with a
+`dockerDesktopLinuxEngine`/`docker daemon` connection error otherwise.
 
 ```bash
 # 1. one-time shared network
