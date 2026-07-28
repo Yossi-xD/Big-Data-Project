@@ -2,6 +2,7 @@ import re
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.window import Window
 
 
 SILVER_NAMESPACE = "lake.silver"
@@ -316,6 +317,27 @@ def process_orders(spark: SparkSession) -> None:
             "silver_processed_time",
             F.current_timestamp(),
         )
+    )
+
+    # orders-producer loops its fixed dataset forever, replaying the same
+    # order_id repeatedly with a fresh event_time each cycle; bronze keeps
+    # every replay, so dedupe here to the latest event per order_id before
+    # this createOrReplace snapshot lands in silver.
+    order_recency = Window.partitionBy(
+        "order_id"
+    ).orderBy(
+        F.col("event_time").desc(),
+        F.col("event_ingestion_time").desc(),
+    )
+
+    orders = (
+        orders
+        .withColumn(
+            "_row_number",
+            F.row_number().over(order_recency),
+        )
+        .filter(F.col("_row_number") == 1)
+        .drop("_row_number")
     )
 
     valid = (

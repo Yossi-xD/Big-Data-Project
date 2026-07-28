@@ -57,7 +57,10 @@ CHECKS = [
         "orders Bronze-to-Silver reconciliation",
         """
         SELECT ABS(
-            (SELECT COUNT(*) FROM lake.bronze.orders_stream_raw)
+            (
+                SELECT COUNT(DISTINCT kafka_key)
+                FROM lake.bronze.orders_stream_raw
+            )
             -
             (
                 (SELECT COUNT(*) FROM lake.silver.orders_clean)
